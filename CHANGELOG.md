@@ -2,6 +2,19 @@
 
 All notable changes to Tray Keeper are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning.
 
+## 1.5.0 - 2026-11-30
+
+### Main changes
+
+- New apps no longer disappear into the hidden icons menu (^). When a newly installed app's tray icon is hidden, Tray Keeper asks once whether to show it in the tray next to the clock. Show in tray moves the icon at once; Keep hidden is remembered across the app's updates. Apps installed together share one notice.
+- New Tray apps window (tray menu → Tray apps…) lists every tray app as New, In the tray or Hidden, with a switch to show or hide each one. Changes apply at once after a backup.
+
+### Other updates
+
+- Settings has a New apps tab: turn the questions off, skip Windows' own icons, or ask only about apps still running 30 seconds after they appear. It also lists the apps you chose to keep hidden.
+- While new apps wait for an answer, the tray icon shows a blue dot and the menu shows how many.
+- Existing hidden icons are recorded on the first run, so upgrading never asks about apps you already have. The notice waits while a full-screen app or presentation is running.
+
 ## 1.4.4 - 2026-11-03
 
 ### Main changes

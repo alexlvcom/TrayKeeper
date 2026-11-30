@@ -65,6 +65,7 @@ public partial class SettingsWindow : ThemedWindow
     private readonly Action? _onInstallUpdate;
     private readonly UpdateStatus? _lastUpdateResult;
     private readonly StartupManager? _startupManager;
+    private readonly Action<TrayAppsFilter>? _onOpenTrayApps;
     private readonly bool _startupWasEnabled;
     private bool _saved;
     private bool _loading = true;
@@ -75,9 +76,12 @@ public partial class SettingsWindow : ThemedWindow
         Func<Task<UpdateStatus>> onCheckForUpdates,
         StartupManager? startupManager,
         UpdateStatus? lastUpdateResult = null,
-        Action? onInstallUpdate = null)
+        Action? onInstallUpdate = null,
+        Action<TrayAppsFilter>? onOpenTrayApps = null,
+        IReadOnlyList<string>? declinedApps = null)
     {
         InitializeComponent();
+        _onOpenTrayApps = onOpenTrayApps;
         _draft = draft;
         _original = draft.Clone();
         _onSave = onSave;
@@ -99,10 +103,15 @@ public partial class SettingsWindow : ThemedWindow
         Interval.Text = ((int)draft.AutoRefreshInterval.TotalMinutes).ToString();
         Balloons.IsChecked = draft.ShowBalloonNotifications;
         SkipMissing.IsChecked = draft.SkipMissingExecutables;
+        AskNewApps.IsChecked = draft.AskAboutNewApps;
+        SkipWindowsApps.IsChecked = draft.SkipWindowsComponents;
+        OnlyRunningApps.IsChecked = draft.AskOnlyForRunningApps;
+        ShowDeclined(declinedApps ?? Array.Empty<string>());
+        if (onOpenTrayApps is null) ManageHiddenButton.IsEnabled = OpenTrayAppsButton.IsEnabled = false;
         Frequency.SelectedIndex = Math.Max(0, Array.IndexOf(Frequencies, UpdateSchedule.Normalize(draft.CheckFrequency)));
         (draft.Theme switch { AppTheme.Light => ThemeLight, AppTheme.Dark => ThemeDark, _ => ThemeSystem }).IsChecked = true;
 
-        foreach (var box in new[] { StartWithWindows, RefreshOnStart, AutoRefresh, Balloons, SkipMissing })
+        foreach (var box in new[] { StartWithWindows, RefreshOnStart, AutoRefresh, Balloons, SkipMissing, AskNewApps, SkipWindowsApps, OnlyRunningApps })
         {
             box.Checked += (_, _) => OnEdited();
             box.Unchecked += (_, _) => OnEdited();
@@ -184,6 +193,12 @@ public partial class SettingsWindow : ThemedWindow
         _draft.AutoRefreshEnabled = intervalOn;
         _draft.ShowBalloonNotifications = Balloons.IsChecked == true;
         _draft.SkipMissingExecutables = SkipMissing.IsChecked == true;
+        _draft.AskAboutNewApps = AskNewApps.IsChecked == true;
+        _draft.SkipWindowsComponents = SkipWindowsApps.IsChecked == true;
+        _draft.AskOnlyForRunningApps = OnlyRunningApps.IsChecked == true;
+        // The two filters only matter while Tray Keeper asks.
+        SkipWindowsApps.IsEnabled = OnlyRunningApps.IsEnabled = _draft.AskAboutNewApps;
+        SkipWindowsLabel.Opacity = OnlyRunningLabel.Opacity = _draft.AskAboutNewApps ? 1 : 0.45;
         _draft.CheckFrequency = Frequencies[Math.Max(0, Frequency.SelectedIndex)];
         _draft.Theme = SelectedTheme;
         if (TryReadInterval(out var minutes)) _draft.AutoRefreshIntervalMinutes = minutes;
@@ -196,6 +211,9 @@ public partial class SettingsWindow : ThemedWindow
         if (Interval.Text.Trim() != ((int)_original.AutoRefreshInterval.TotalMinutes).ToString()) changes++;
         if (_draft.ShowBalloonNotifications != _original.ShowBalloonNotifications) changes++;
         if (_draft.SkipMissingExecutables != _original.SkipMissingExecutables) changes++;
+        if (_draft.AskAboutNewApps != _original.AskAboutNewApps) changes++;
+        if (_draft.SkipWindowsComponents != _original.SkipWindowsComponents) changes++;
+        if (_draft.AskOnlyForRunningApps != _original.AskOnlyForRunningApps) changes++;
         if (_draft.CheckFrequency != UpdateSchedule.Normalize(_original.CheckFrequency)) changes++;
         if (_draft.Theme != _original.Theme) changes++;
         DirtyText.Text = changes switch { 0 => "", 1 => "1 unsaved change", _ => $"{changes} unsaved changes" };
@@ -247,6 +265,22 @@ public partial class SettingsWindow : ThemedWindow
     }
 
     private void Cancel_Click(object sender, RoutedEventArgs e) => Close();
+
+    /// <summary>Lists the apps answered "keep hidden"; refreshed when Tray apps changes them.</summary>
+    public void ShowDeclined(IReadOnlyList<string> names)
+    {
+        DeclinedText.Text = names.Count switch
+        {
+            0 => "None yet. Tray Keeper remembers each answer across app updates.",
+            <= 3 => $"{string.Join(", ", names)}. Remembered across app updates.",
+            _ => $"{names.Count} apps, including {string.Join(", ", names.Take(2))}. Remembered across app updates.",
+        };
+    }
+
+    // Opening Tray apps is an immediate action; it does not touch the Settings draft.
+    private void ManageHidden_Click(object sender, RoutedEventArgs e) => _onOpenTrayApps?.Invoke(TrayAppsFilter.Hidden);
+
+    private void OpenTrayApps_Click(object sender, RoutedEventArgs e) => _onOpenTrayApps?.Invoke(TrayAppsFilter.All);
 
     private void OnClosing(object? sender, CancelEventArgs e)
     {

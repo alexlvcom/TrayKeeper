@@ -1,0 +1,712 @@
+<title>Tray App Discovery</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: one live Windows desktop "stage" running the flow, with scenario controls above and the rules below.
+   Tokens follow the AlexLV Windows UI kit used by Tray Keeper (design/ui-redesign.html). */
+:root {
+  color-scheme: light;
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --radius: 5px; --radius-lg: 8px;
+  --page: #e4e7eb; --page-fg: #1b1b1b; --page-muted: #555b63;
+  --surface: #f5f5f5; --chrome: #ebebeb; --raised: #ffffff; --border: #d6d6d6;
+  --text: #1b1b1b; --muted: #5f5f5f;
+  --accent: #0067b8; --on-accent: #ffffff;
+  --selection: color-mix(in srgb, var(--accent) 14%, transparent);
+  --ok: #2e7d32;
+  --taskbar: rgba(240, 242, 245, .9); --taskbar-fg: #1b1b1b; --taskbar-hover: rgba(0, 0, 0, .07);
+  --wall-a: #8ea7bf; --wall-b: #3f5569;
+  --code-bg: #eef1f4;
+  --shadow: 0 12px 32px rgba(0, 0, 0, .28);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #121417; --page-fg: #ececec; --page-muted: #a3a9b0;
+    --surface: #1c1c1c; --chrome: #262626; --raised: #2d2d2d; --border: #3d3d3d;
+    --text: #f0f0f0; --muted: #a6a6a6;
+    --accent: #6cb8f6; --on-accent: #0b1a26;
+    --selection: color-mix(in srgb, var(--accent) 18%, transparent);
+    --ok: #9fd39f;
+    --taskbar: rgba(30, 31, 34, .9); --taskbar-fg: #ececec; --taskbar-hover: rgba(255, 255, 255, .09);
+    --wall-a: #3a4b5d; --wall-b: #161c23;
+    --code-bg: #1f2428;
+    --shadow: 0 12px 32px rgba(0, 0, 0, .55);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #121417; --page-fg: #ececec; --page-muted: #a3a9b0;
+  --surface: #1c1c1c; --chrome: #262626; --raised: #2d2d2d; --border: #3d3d3d;
+  --text: #f0f0f0; --muted: #a6a6a6;
+  --accent: #6cb8f6; --on-accent: #0b1a26;
+  --selection: color-mix(in srgb, var(--accent) 18%, transparent);
+  --ok: #9fd39f;
+  --taskbar: rgba(30, 31, 34, .9); --taskbar-fg: #ececec; --taskbar-hover: rgba(255, 255, 255, .09);
+  --wall-a: #3a4b5d; --wall-b: #161c23;
+  --code-bg: #1f2428;
+  --shadow: 0 12px 32px rgba(0, 0, 0, .55);
+}
+
+* { box-sizing: border-box; }
+body { background: var(--page); color: var(--page-fg); font: 14px/1.5 var(--font);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 56px; }
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 20px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+code { font-family: var(--mono); font-size: 12.5px; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+
+/* ---------- Intro ---------- */
+.intro { display: flex; gap: 16px; align-items: flex-start; }
+.intro img { width: 40px; height: 40px; flex: none; margin-top: 4px; }
+.intro h1 { font: 600 28px/1.2 var(--font-display); margin: 0 0 6px; text-wrap: balance; }
+.intro p { margin: 0; max-width: 70ch; color: var(--page-muted); }
+.intro .tag { display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .04em; color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 10px; padding: 0 8px; margin-left: 6px; vertical-align: 4px; }
+
+/* ---------- Scenario controls ---------- */
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.controls .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.controls .label { font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--page-muted); font-weight: 600; margin-right: 2px; }
+.chip { font: inherit; font-size: 13px; color: var(--page-fg); background: color-mix(in srgb, var(--page-fg) 6%, transparent);
+  border: 1px solid color-mix(in srgb, var(--page-fg) 16%, transparent); border-radius: 16px; padding: 4px 12px; cursor: pointer; }
+.chip:hover { border-color: var(--accent); }
+.chip.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.chip[aria-pressed="true"] { background: var(--page-fg); color: var(--page); border-color: var(--page-fg); }
+
+/* ---------- Stage (the Windows desktop) ---------- */
+.stage { position: relative; height: 800px; border-radius: 12px; overflow: hidden; border: 1px solid var(--border);
+  background: radial-gradient(1100px 620px at 72% 8%, var(--wall-a), var(--wall-b) 72%); }
+.stage .hint { position: absolute; top: 14px; left: 16px; right: 16px; color: #fff; opacity: .85; font-size: 13px; text-shadow: 0 1px 2px rgba(0,0,0,.5); }
+.center { position: absolute; inset: 0 0 48px; display: grid; place-items: center; padding: 16px; }
+
+.taskbar { position: absolute; left: 0; right: 0; bottom: 0; height: 48px; display: flex; align-items: center; justify-content: flex-end;
+  gap: 2px; padding: 0 8px; background: var(--taskbar); color: var(--taskbar-fg); border-top: 1px solid var(--border);
+  backdrop-filter: blur(18px); z-index: 4; }
+.taskbar .start { position: absolute; left: 50%; transform: translateX(-50%); display: flex; gap: 4px; }
+.taskbar .start span { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 4px; }
+.taskbar .start svg { width: 22px; height: 22px; }
+.tray { display: flex; align-items: center; gap: 0; }
+.ticon { width: 32px; height: 40px; display: grid; place-items: center; border-radius: 4px; border: 0; background: none;
+  cursor: pointer; position: relative; color: inherit; padding: 0; }
+.ticon:hover, .ticon[aria-expanded="true"] { background: var(--taskbar-hover); }
+.ticon .tip { display: none; position: absolute; bottom: 46px; right: -4px; white-space: nowrap; background: var(--raised); color: var(--text);
+  border: 1px solid var(--border); padding: 4px 8px; border-radius: 4px; font-size: 12px; box-shadow: var(--shadow); z-index: 9; }
+.ticon:hover .tip { display: block; }
+.ticon .dot { position: absolute; top: 8px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px var(--taskbar); }
+.ticon.arrive .glyph { animation: arrive .5s cubic-bezier(.16,1,.3,1); }
+.chev svg { width: 12px; height: 12px; }
+.clock { text-align: right; line-height: 1.25; font-size: 12px; padding: 0 6px 0 10px; font-variant-numeric: tabular-nums; }
+.lang { font-size: 12px; padding: 0 6px; }
+
+.glyph { width: 16px; height: 16px; border-radius: 4px; display: grid; place-items: center; font: 700 8px/1 var(--font); color: #fff; flex: none; letter-spacing: -.02em; }
+img.glyph { background: none; }
+.glyph.md { width: 28px; height: 28px; border-radius: 6px; font-size: 11px; }
+.glyph.lg { width: 40px; height: 40px; border-radius: 9px; font-size: 15px; }
+
+/* Overflow flyout (Windows "^") */
+.flyout { position: absolute; bottom: 54px; z-index: 6; background: var(--raised); color: var(--text); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 6px; display: grid; grid-template-columns: repeat(4, 32px); gap: 2px; box-shadow: var(--shadow); }
+.flyout .ticon:hover { background: var(--selection); }
+.ticon.fresh::after { content: ""; position: absolute; inset: 7px 3px; border-radius: 6px; box-shadow: 0 0 0 2px var(--accent); animation: ring 1.6s ease-in-out infinite; }
+@keyframes ring { 50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); } }
+@keyframes arrive { from { transform: translateY(-14px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Tray Keeper context menu */
+.menu { position: absolute; bottom: 54px; min-width: 248px; background: var(--raised); color: var(--text); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); padding: 4px; z-index: 7; box-shadow: var(--shadow); }
+.menu button { display: flex; width: 100%; gap: 10px; align-items: center; font: inherit; color: inherit; background: none; border: 0;
+  border-radius: var(--radius); padding: 8px 12px; text-align: left; cursor: pointer; }
+.menu button:hover, .menu button:focus-visible { background: var(--selection); outline: none; }
+.menu button svg { width: 16px; height: 16px; flex: none; color: var(--muted); }
+.menu button .grow { flex: 1; }
+.menu button.default { font-weight: 600; }
+.menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 6px; }
+.pill { font-size: 11.5px; line-height: 18px; padding: 0 8px; border-radius: 9px; background: var(--selection); color: var(--accent); font-weight: 600; white-space: nowrap; }
+.pill.neutral { background: color-mix(in srgb, var(--muted) 16%, transparent); color: var(--muted); }
+.pill.solid { background: var(--accent); color: var(--on-accent); }
+
+/* New-app notice (kit-styled, non-activating, sits above the clock) */
+.notice { position: absolute; right: 12px; bottom: 60px; width: min(392px, calc(100% - 24px)); z-index: 8; background: var(--raised);
+  color: var(--text); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow);
+  animation: rise .28s cubic-bezier(.16,1,.3,1); }
+@keyframes rise { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+.n-head { display: flex; align-items: center; gap: 8px; padding: 10px 6px 0 14px; font-size: 12px; color: var(--muted); }
+.n-head img { width: 16px; height: 16px; }
+.n-head .x { margin-left: auto; width: 30px; height: 26px; border: 0; background: none; color: var(--muted); border-radius: var(--radius); cursor: pointer; display: grid; place-items: center; }
+.n-head .x:hover { background: var(--selection); color: var(--text); }
+.n-head .x svg { width: 10px; height: 10px; }
+.n-body { display: flex; gap: 14px; padding: 10px 16px 2px; }
+.n-body .msg { flex: 1; min-width: 0; }
+.n-body b { display: block; font-size: 15px; line-height: 1.3; }
+.n-body p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.n-body .meta { font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; }
+.n-body .meta span::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ok); margin-right: 5px; vertical-align: 1px; }
+.n-body .meta span.plain::before { display: none; }
+.n-list { margin: 8px 12px 0; border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.n-list label { display: flex; align-items: center; gap: 10px; padding: 8px 10px; cursor: pointer; }
+.n-list label + label { border-top: 1px solid var(--border); }
+.n-list .who { flex: 1; min-width: 0; }
+.n-list .who small { display: block; color: var(--muted); font-size: 12px; }
+.n-actions { display: flex; gap: 8px; padding: 14px 16px 16px; }
+.n-actions .btn { flex: 1; }
+.n-done { display: flex; gap: 12px; align-items: center; padding: 12px 10px 14px 16px; }
+.n-done svg { width: 22px; height: 22px; color: var(--ok); flex: none; }
+.n-done .msg { flex: 1; min-width: 0; }
+.n-done .msg small { display: block; color: var(--muted); font-size: 12.5px; }
+
+/* ---------- Kit window chrome ---------- */
+.window { width: min(720px, 100%); background: var(--surface); color: var(--text); border: 1px solid var(--border);
+  border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--shadow); display: flex; flex-direction: column; animation: pop .18s cubic-bezier(.16,1,.3,1); }
+@keyframes pop { from { transform: scale(.97); opacity: .6; } to { transform: none; opacity: 1; } }
+.titlebar { display: flex; align-items: center; gap: 10px; background: var(--chrome); padding: 0 0 0 14px; height: 44px; border-bottom: 1px solid var(--border); user-select: none; }
+.titlebar img { width: 18px; height: 18px; }
+.titlebar .title { font-weight: 600; white-space: nowrap; }
+.titlebar .ver { margin-left: auto; color: var(--accent); font-size: 12.5px; padding-right: 4px; }
+.winctl { display: flex; height: 100%; }
+.winctl span, .winctl button { width: 46px; display: grid; place-items: center; color: var(--muted); border: 0; background: none; cursor: default; }
+.winctl button { cursor: pointer; }
+.winctl button:hover { background: #c42b1c; color: #fff; }
+.winctl svg { width: 10px; height: 10px; }
+.tabs { display: flex; gap: 2px; padding: 0 16px; background: var(--chrome); border-bottom: 1px solid var(--border); overflow-x: auto; }
+.tab { appearance: none; border: 0; background: none; color: var(--muted); font: inherit; padding: 10px 12px 9px; border-bottom: 2px solid transparent; cursor: pointer; white-space: nowrap; }
+.tab:hover { color: var(--text); }
+.tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+.tab .pill { margin-left: 6px; }
+.page { padding: 22px 24px; flex: 1; min-height: 0; }
+.page > p.lead { margin: 0 0 18px; color: var(--muted); }
+.page h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.section + .section { margin-top: 20px; }
+.card { background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 16px; }
+.row + .row { border-top: 1px solid var(--border); }
+.row .label { flex: 1; min-width: 0; }
+.row .label span { display: block; color: var(--muted); font-size: 12.5px; }
+.footer { display: flex; justify-content: flex-end; align-items: center; gap: 8px; padding: 12px 16px; background: var(--chrome); border-top: 1px solid var(--border); flex-wrap: wrap; }
+.footer .status { margin-right: auto; color: var(--muted); font-size: 12.5px; min-width: 0; }
+.footer .status.ok { color: var(--ok); }
+
+.btn { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 6px 14px; min-height: 32px; cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.sm { padding: 3px 10px; min-height: 28px; font-size: 13px; }
+.btn.link { background: none; border: 0; color: var(--accent); padding: 6px 4px; text-decoration: underline; text-underline-offset: 3px; }
+input[type="search"] { font: inherit; color: var(--text); background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius); padding: 5px 10px; min-height: 32px; width: 220px; max-width: 100%; }
+
+.switch { position: relative; width: 40px; height: 22px; flex: none; }
+.switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.switch i { position: absolute; inset: 0; border-radius: 11px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--muted); transition: background .15s; pointer-events: none; }
+.switch i::after { content: ""; position: absolute; top: 5px; left: 5px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: transform .15s; }
+.switch input:checked + i { background: var(--accent); box-shadow: none; }
+.switch input:checked + i::after { top: 4px; left: 4px; width: 14px; height: 14px; transform: translateX(18px); background: var(--on-accent); }
+.switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.segmented { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; flex-wrap: wrap; }
+.segmented button { font: inherit; font-size: 13px; border: 0; background: var(--raised); color: var(--text); padding: 5px 12px; cursor: pointer; }
+.segmented button + button { border-left: 1px solid var(--border); }
+.segmented button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); font-weight: 600; }
+
+/* Tray apps window */
+#win-apps { height: 640px; max-height: 100%; }
+.apps-tools { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+.apps-list { overflow: auto; min-height: 0; flex: 1; padding-right: 4px; }
+#win-apps .page { display: flex; flex-direction: column; }
+.app-row { display: flex; align-items: center; gap: 12px; padding: 10px 14px; min-height: 58px; }
+.app-row + .app-row { border-top: 1px solid var(--border); }
+.app-row .label { flex: 1; min-width: 0; }
+.app-row .name { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.app-row .sub { color: var(--muted); font-size: 12px; font-family: var(--mono); overflow-wrap: anywhere; }
+.app-row .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.app-row.is-new { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.empty { padding: 18px 16px; color: var(--muted); text-align: center; }
+
+/* Settings */
+#win-settings { height: 660px; max-height: 100%; }
+#win-settings .page { overflow: hidden; }
+.inline { display: flex; align-items: center; gap: 8px; }
+
+/* ---------- Notes ---------- */
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.note { background: color-mix(in srgb, var(--page-fg) 4%, transparent); border: 1px solid color-mix(in srgb, var(--page-fg) 12%, transparent); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.note h2 { font: 600 16px/1.3 var(--font-display); margin: 0 0 8px; }
+.note p, .note li { color: var(--page-fg); font-size: 13.5px; }
+.note p { margin: 0 0 8px; }
+.note ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
+.note .muted { color: var(--page-muted); }
+.verdict { display: inline-flex; gap: 6px; align-items: center; font-weight: 600; color: var(--ok); }
+.verdict svg { width: 18px; height: 18px; }
+
+@media (max-width: 640px) {
+  .stage { height: 860px; }
+  .taskbar .start { display: none; }
+  .page { padding: 16px; }
+  .row, .app-row { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-refresh" viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-list" viewBox="0 0 16 16"><path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-apps" viewBox="0 0 16 16"><rect x="2" y="2" width="5" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="9" y="2" width="5" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2" y="9" width="5" height="5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M11.5 9v5M9 11.5h5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.8v1.6M8 12.6v1.6M14.2 8h-1.6M3.4 8H1.8M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1M12.4 12.4l-1.1-1.1M4.7 4.7 3.6 3.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-exit" viewBox="0 0 16 16"><path d="M6 2.5H3.5v11H6M10 5l3 3-3 3M13 8H6.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m7.5 12.5 3 3 6-6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 10 10"><path d="m0 0 10 10M10 0 0 10" stroke="currentColor"/></symbol>
+    <symbol id="i-min" viewBox="0 0 10 10"><path d="M0 5h10" stroke="currentColor"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 12 12"><path d="m2.5 7.5 3.5-3.5 3.5 3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-win" viewBox="0 0 22 22"><rect x="1" y="1" width="9.5" height="9.5" rx="1" fill="#2b8ae6"/><rect x="11.5" y="1" width="9.5" height="9.5" rx="1" fill="#2b8ae6"/><rect x="1" y="11.5" width="9.5" height="9.5" rx="1" fill="#2b8ae6"/><rect x="11.5" y="11.5" width="9.5" height="9.5" rx="1" fill="#2b8ae6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 22 22"><circle cx="9.5" cy="9.5" r="6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m14 14 5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 22 22"><path d="M2 6.5a1.5 1.5 0 0 1 1.5-1.5h5l2 2h8A1.5 1.5 0 0 1 20 8.5v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 2 16.5Z" fill="#f2c14e"/></symbol>
+  </defs>
+</svg>
+
+<div class="wrap">
+  <header class="intro">
+    <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABGdBTUEAALGPC/xhBQAAAAlwSFlzAAAOwgAADsIBFShKgAAAAn1JREFUWEfVlz1MGzEUxz0yMjIyMjIydGDMyNgxIxsMFedUlQhDFXWoEAugDo3EypCBoR0qZalEh4oTsU/XqqVXJMQhoI2EEIcIwuj5yN352feZLPyl3xI/v/dsP79zCHmWWrUnicXmFV7xKWw2Xq0czhGLbxHKPUK5MMN8Qp02WWEv8fTqes1nCeVdPVgezJY7M5Ko09IdlwR2bdWbwK6zBWdMeUdzVp196bOwxhv8CWYX24lxbHs6HRxOVVhweNKYYcs4bCw4K21CdWbe/xKzG7/R78w3HwXlNexgFOjnMzFU7eNfNN5bxOHh7NvYSVUWdo6j4KDFzim26eLwJOxiurOyTL/7KfrBfRTc+38nJpuuamexQL2Wjd4MdlSFiTeOcM9vo+DB4EHMbR5pdk/U4gSgZeoGpWl/70fBQfXdE80mwuL1RAK8rhmUZHnPV4JDMthGwWLNOAGoSmyQcOxfDUSre6GNDYFthu0eav/4Rh4HtlNQE0i/gknHplVNvf0hExwKChAKEdvpJK9iRgfsOFeRc9DWt3/RGKyye3StjM9/8DQfRhq9hTgB6ExwNbAR5fIK2aeBEqT55VyOrX+9NP5eCMudjhMAZXwBIYnk9QLtHKgVDzuF56XDbDW4TCC9EAE4V2gqJhmbTSZOC4cPjyGnG5qSuB08GD44GcBRpz5g4TGJJyAg2N19fDOW9nzNJpMGX8dhVVnskzYJ8WL7jzj0A7FWpugAi7v5TzP55ueuNnl0+nrlpyn8OGW8/0vTl72mlMKX8egvJNjNwivHChtUU64AO84Dqh0KLvfMi0jWRY8WrA1P/hmpvOo8gWPo47AzSeAKQ+08Nz0CtxOt2rhL9I0AAAAASUVORK5CYII=" alt="">
+    <div>
+      <h1>New tray app discovery <span class="tag">PROPOSAL · v1.5.0</span></h1>
+      <p>Windows hides the tray icon of every newly installed app behind the <b>^</b> arrow, so a new app can run for weeks without you noticing it.
+        Tray Keeper spots the new entry, asks once, and shows the icon in the tray next to the clock if you say yes. Use the controls to play each step.</p>
+    </div>
+  </header>
+
+  <div class="controls" role="toolbar" aria-label="Mockup controls">
+    <div class="group"><span class="label">Play</span>
+      <button class="chip primary" id="sc-one">Install one app</button>
+      <button class="chip" id="sc-many">Install three apps at once</button>
+      <button class="chip" id="sc-reset">Reset</button>
+    </div>
+    <div class="group"><span class="label">Open</span>
+      <button class="chip" id="op-menu">Tray Keeper menu</button>
+      <button class="chip" id="op-apps">Tray apps window</button>
+      <button class="chip" id="op-settings">Settings · New apps</button>
+      <button class="chip" id="op-flyout">Hidden icons (^)</button>
+    </div>
+    <div class="group" aria-label="Theme"><span class="label">Theme</span>
+      <button class="chip" data-theme-choice="system" aria-pressed="true">System</button>
+      <button class="chip" data-theme-choice="light" aria-pressed="false">Light</button>
+      <button class="chip" data-theme-choice="dark" aria-pressed="false">Dark</button>
+    </div>
+  </div>
+
+  <section class="stage" id="stage" aria-label="Simulated Windows desktop">
+    <div class="hint" id="hint">Start with “Install one app”. The new icon lands in the hidden icons menu (^), as Windows does today.</div>
+
+    <div class="center">
+      <!-- Tray apps window -->
+      <section class="window" id="win-apps" role="dialog" aria-labelledby="apps-title" hidden>
+        <div class="titlebar">
+          <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABGdBTUEAALGPC/xhBQAAAAlwSFlzAAAOwgAADsIBFShKgAAAAn1JREFUWEfVlz1MGzEUxz0yMjIyMjIydGDMyNgxIxsMFedUlQhDFXWoEAugDo3EypCBoR0qZalEh4oTsU/XqqVXJMQhoI2EEIcIwuj5yN352feZLPyl3xI/v/dsP79zCHmWWrUnicXmFV7xKWw2Xq0czhGLbxHKPUK5MMN8Qp02WWEv8fTqes1nCeVdPVgezJY7M5Ko09IdlwR2bdWbwK6zBWdMeUdzVp196bOwxhv8CWYX24lxbHs6HRxOVVhweNKYYcs4bCw4K21CdWbe/xKzG7/R78w3HwXlNexgFOjnMzFU7eNfNN5bxOHh7NvYSVUWdo6j4KDFzim26eLwJOxiurOyTL/7KfrBfRTc+38nJpuuamexQL2Wjd4MdlSFiTeOcM9vo+DB4EHMbR5pdk/U4gSgZeoGpWl/70fBQfXdE80mwuL1RAK8rhmUZHnPV4JDMthGwWLNOAGoSmyQcOxfDUSre6GNDYFthu0eav/4Rh4HtlNQE0i/gknHplVNvf0hExwKChAKEdvpJK9iRgfsOFeRc9DWt3/RGKyye3StjM9/8DQfRhq9hTgB6ExwNbAR5fIK2aeBEqT55VyOrX+9NP5eCMudjhMAZXwBIYnk9QLtHKgVDzuF56XDbDW4TCC9EAE4V2gqJhmbTSZOC4cPjyGnG5qSuB08GD44GcBRpz5g4TGJJyAg2N19fDOW9nzNJpMGX8dhVVnskzYJ8WL7jzj0A7FWpugAi7v5TzP55ueuNnl0+nrlpyn8OGW8/0vTl72mlMKX8egvJNjNwivHChtUU64AO84Dqh0KLvfMi0jWRY8WrA1P/hmpvOo8gWPo47AzSeAKQ+08Nz0CtxOt2rhL9I0AAAAASUVORK5CYII=" alt="">
+          <div class="title" id="apps-title">Tray apps</div>
+          <button class="ver btn link" style="text-decoration:none" title="Open Updates">v1.5.0</button>
+          <div class="winctl"><span><svg><use href="#i-min"/></svg></span><button data-close aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+        </div>
+        <div class="page">
+          <p class="lead">Choose which apps show their icon in the tray next to the clock, and which stay in the hidden icons menu (^). Changes apply right away, and Tray Keeper backs up the setting first.</p>
+          <div class="apps-tools">
+            <div class="segmented" role="group" aria-label="Filter" id="filters"></div>
+            <input type="search" id="apps-search" placeholder="Search apps" aria-label="Search apps">
+          </div>
+          <div class="apps-list" id="apps-list"></div>
+        </div>
+        <div class="footer">
+          <span class="status" id="apps-status" aria-live="polite">Same list as Settings › Personalization › Taskbar › Other system tray icons.</span>
+          <button class="btn" data-close>Close</button>
+        </div>
+      </section>
+
+      <!-- Settings window -->
+      <section class="window" id="win-settings" role="dialog" aria-labelledby="settings-title" hidden>
+        <div class="titlebar">
+          <img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABGdBTUEAALGPC/xhBQAAAAlwSFlzAAAOwgAADsIBFShKgAAAAn1JREFUWEfVlz1MGzEUxz0yMjIyMjIydGDMyNgxIxsMFedUlQhDFXWoEAugDo3EypCBoR0qZalEh4oTsU/XqqVXJMQhoI2EEIcIwuj5yN352feZLPyl3xI/v/dsP79zCHmWWrUnicXmFV7xKWw2Xq0czhGLbxHKPUK5MMN8Qp02WWEv8fTqes1nCeVdPVgezJY7M5Ko09IdlwR2bdWbwK6zBWdMeUdzVp196bOwxhv8CWYX24lxbHs6HRxOVVhweNKYYcs4bCw4K21CdWbe/xKzG7/R78w3HwXlNexgFOjnMzFU7eNfNN5bxOHh7NvYSVUWdo6j4KDFzim26eLwJOxiurOyTL/7KfrBfRTc+38nJpuuamexQL2Wjd4MdlSFiTeOcM9vo+DB4EHMbR5pdk/U4gSgZeoGpWl/70fBQfXdE80mwuL1RAK8rhmUZHnPV4JDMthGwWLNOAGoSmyQcOxfDUSre6GNDYFthu0eav/4Rh4HtlNQE0i/gknHplVNvf0hExwKChAKEdvpJK9iRgfsOFeRc9DWt3/RGKyye3StjM9/8DQfRhq9hTgB6ExwNbAR5fIK2aeBEqT55VyOrX+9NP5eCMudjhMAZXwBIYnk9QLtHKgVDzuF56XDbDW4TCC9EAE4V2gqJhmbTSZOC4cPjyGnG5qSuB08GD44GcBRpz5g4TGJJyAg2N19fDOW9nzNJpMGX8dhVVnskzYJ8WL7jzj0A7FWpugAi7v5TzP55ueuNnl0+nrlpyn8OGW8/0vTl72mlMKX8egvJNjNwivHChtUU64AO84Dqh0KLvfMi0jWRY8WrA1P/hmpvOo8gWPo47AzSeAKQ+08Nz0CtxOt2rhL9I0AAAAASUVORK5CYII=" alt="">
+          <div class="title" id="settings-title">Tray Keeper Settings</div>
+          <button class="ver btn link" style="text-decoration:none" title="Open Updates">v1.5.0</button>
+          <div class="winctl"><span><svg><use href="#i-min"/></svg></span><button data-close aria-label="Close"><svg><use href="#i-x"/></svg></button></div>
+        </div>
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" aria-selected="false" data-tab="other">Preferences</button>
+          <button class="tab" role="tab" aria-selected="true" data-tab="newapps">New apps</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="other">Appearance</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="other">Updates</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="other">About</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="other">Diagnostics</button>
+        </div>
+        <div class="page" id="tab-newapps">
+          <p class="lead">Windows hides the tray icon of every newly installed app. Tray Keeper can ask you about each one, once.</p>
+          <div class="section">
+            <h2>When a new app appears</h2>
+            <div class="card">
+              <label class="row" for="set-ask"><div class="label">Ask me when a new app's tray icon is hidden<span>A notice above the clock offers Show in tray or Keep hidden.</span></div>
+                <span class="switch"><input type="checkbox" id="set-ask" checked><i></i></span></label>
+              <label class="row" for="set-system"><div class="label">Skip Windows components<span>Explorer, Windows Security and other icons published by Microsoft Windows.</span></div>
+                <span class="switch"><input type="checkbox" id="set-system" checked><i></i></span></label>
+              <label class="row" for="set-running"><div class="label">Only ask about apps that are still running after 30 seconds<span>Skips installers and updaters that show an icon for a moment.</span></div>
+                <span class="switch"><input type="checkbox" id="set-running" checked><i></i></span></label>
+            </div>
+          </div>
+          <div class="section">
+            <h2>Your answers</h2>
+            <div class="card">
+              <div class="row"><div class="label">Apps you chose to keep hidden<span id="declined-count">None yet. Tray Keeper remembers each app across its updates.</span></div>
+                <button class="btn" id="manage-hidden">Manage…</button></div>
+              <div class="row"><div class="label">Apps already hidden before this feature<span>Listed in Tray apps under Hidden. Tray Keeper doesn't ask about them.</span></div>
+                <button class="btn" id="open-apps-from-settings">Open Tray apps</button></div>
+            </div>
+          </div>
+        </div>
+        <div class="page" id="tab-other" hidden><p class="lead">This tab doesn't change in this proposal. See design/ui-redesign.html.</p></div>
+        <div class="footer">
+          <button class="btn primary" data-close>Save</button>
+          <button class="btn" data-close>Cancel</button>
+        </div>
+      </section>
+    </div>
+
+    <div class="flyout" id="flyout" hidden></div>
+    <div class="menu" id="menu" role="menu" hidden></div>
+    <div class="notice" id="notice" role="status" aria-live="polite" hidden></div>
+
+    <div class="taskbar">
+      <div class="start" aria-hidden="true">
+        <span><svg><use href="#i-win"/></svg></span>
+        <span><svg><use href="#i-search"/></svg></span>
+        <span><svg><use href="#i-folder"/></svg></span>
+      </div>
+      <button class="ticon chev" id="chev" aria-label="Show hidden icons" aria-expanded="false"><svg><use href="#i-chev"/></svg><span class="tip">Show hidden icons</span></button>
+      <div class="tray" id="tray"></div>
+      <span class="lang">ENG</span>
+      <div class="clock">14:02<br>30.11.2026</div>
+    </div>
+  </section>
+
+  <section class="notes" aria-label="How it works">
+    <article class="note">
+      <h2>Is it possible?</h2>
+      <p class="verdict"><svg><use href="#i-check"/></svg> Yes, on Windows 11, with the same mechanism Tray Keeper uses today.</p>
+      <p>Explorer creates one key per tray app under <code>HKCU\Control Panel\NotifyIconSettings</code> the first time the app shows an icon. A new app gets a new key without <code>IsPromoted</code>, which means hidden.</p>
+      <p>Writing <code>IsPromoted = 1</code> moves the icon from the hidden icons menu into the tray at once. No Explorer restart and no admin rights. Tray Keeper already does this for apps that moved to a new folder after an update.</p>
+      <p class="muted">Checked on this PC: 69 entries, 17 shown, 52 hidden.</p>
+    </article>
+    <article class="note">
+      <h2>When Tray Keeper asks</h2>
+      <ul>
+        <li>The key is new since Tray Keeper last looked. It watches the key for changes and keeps the one-minute pass as a backstop.</li>
+        <li>The icon is hidden and you never set it in Windows. If you switched an app off in Windows Settings, Tray Keeper leaves it alone.</li>
+        <li>It isn't a new version of an app you already show. Those are fixed silently, as today.</li>
+        <li>The executable exists and the app still runs 30 seconds later.</li>
+        <li>It isn't a Windows component, and you haven't answered for this app before.</li>
+      </ul>
+    </article>
+    <article class="note">
+      <h2>Quiet by design</h2>
+      <ul>
+        <li><b>No flood on first run.</b> Entries that exist when the feature starts are recorded as known. Here that's 52 hidden apps, all reviewable in Tray apps.</li>
+        <li><b>One notice for a batch.</b> Apps that appear together, like an installer suite, share one notice.</li>
+        <li><b>Not now is safe.</b> Closing the notice keeps the app under New, with a dot on the Tray Keeper icon and a count in its menu.</li>
+        <li><b>Keep hidden is final.</b> The answer follows the app through updates, and you can change it in Tray apps.</li>
+        <li><b>Undo everywhere.</b> Every change is backed up first, and only <code>IsPromoted</code> is written.</li>
+      </ul>
+    </article>
+    <article class="note">
+      <h2>Decisions to make</h2>
+      <ul>
+        <li>Should the switches in the batch notice start on, so one click shows all, or off?</li>
+        <li>Should the notice stay until you answer, or fold into the tray dot after 30 seconds? The mockup keeps it open.</li>
+        <li>Should Tray Keeper ask about itself on first install? Today it stays hidden on purpose.</li>
+        <li>Windows 10 stores tray icons in a binary blob that can't be edited safely. The feature stays Windows 11 only, like the rest of the app.</li>
+      </ul>
+    </article>
+  </section>
+</div>
+
+<script>
+(() => {
+  const TK = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAABGdBTUEAALGPC/xhBQAAAAlwSFlzAAAOwgAADsIBFShKgAAAAn1JREFUWEfVlz1MGzEUxz0yMjIyMjIydGDMyNgxIxsMFedUlQhDFXWoEAugDo3EypCBoR0qZalEh4oTsU/XqqVXJMQhoI2EEIcIwuj5yN352feZLPyl3xI/v/dsP79zCHmWWrUnicXmFV7xKWw2Xq0czhGLbxHKPUK5MMN8Qp02WWEv8fTqes1nCeVdPVgezJY7M5Ko09IdlwR2bdWbwK6zBWdMeUdzVp196bOwxhv8CWYX24lxbHs6HRxOVVhweNKYYcs4bCw4K21CdWbe/xKzG7/R78w3HwXlNexgFOjnMzFU7eNfNN5bxOHh7NvYSVUWdo6j4KDFzim26eLwJOxiurOyTL/7KfrBfRTc+38nJpuuamexQL2Wjd4MdlSFiTeOcM9vo+DB4EHMbR5pdk/U4gSgZeoGpWl/70fBQfXdE80mwuL1RAK8rhmUZHnPV4JDMthGwWLNOAGoSmyQcOxfDUSre6GNDYFthu0eav/4Rh4HtlNQE0i/gknHplVNvf0hExwKChAKEdvpJK9iRgfsOFeRc9DWt3/RGKyye3StjM9/8DQfRhq9hTgB6ExwNbAR5fIK2aeBEqT55VyOrX+9NP5eCMudjhMAZXwBIYnk9QLtHKgVDzuF56XDbDW4TCC9EAE4V2gqJhmbTSZOC4cPjyGnG5qSuB08GD44GcBRpz5g4TGJJyAg2N19fDOW9nzNJpMGX8dhVVnskzYJ8WL7jzj0A7FWpugAi7v5TzP55ueuNnl0+nrlpyn8OGW8/0vTl72mlMKX8egvJNjNwivHChtUU64AO84Dqh0KLvfMi0jWRY8WrA1P/hmpvOo8gWPo47AzSeAKQ+08Nz0CtxOt2rhL9I0AAAAASUVORK5CYII=';
+  const $ = (s) => document.querySelector(s);
+  const LOCAL = '%LOCALAPPDATA%';
+
+  const base = () => ([
+    { id: 'tk', name: 'Tray Keeper', pub: 'alexlvcom', path: LOCAL + '\\Programs\\Tray Keeper\\TrayKeeper.exe', tk: true, state: 'shown' },
+    { id: 'keyflip', name: 'KeyFlip', pub: 'alexlvcom', path: LOCAL + '\\Programs\\KeyFlip\\KeyFlip.exe', color: '#7457e8', letter: 'K', state: 'shown' },
+    { id: 'teams', name: 'Microsoft Teams', pub: 'Microsoft Corporation', path: 'C:\\Program Files\\WindowsApps\\MSTeams\\ms-teams.exe', color: '#5b5fc7', letter: 'T', state: 'shown' },
+    { id: 'procexp', name: 'Process Explorer', pub: 'Sysinternals', path: 'C:\\Tools\\Sysinternals\\procexp64.exe', color: '#2f74c9', letter: 'P', state: 'hidden' },
+    { id: 'clip', name: 'Clipboard Image Watcher', pub: 'Unknown publisher', path: 'C:\\Tools\\ClipboardImageWatcher.exe', color: '#2b8a5f', letter: 'C', state: 'hidden' },
+    { id: 'logi', name: 'Logi Options+', pub: 'Logitech', path: 'C:\\Program Files\\LogiOptionsPlus\\logioptionsplus_agent.exe', color: '#1c1c1c', letter: 'L', state: 'hidden' },
+    { id: 'steam', name: 'Steam', pub: 'Valve', path: 'C:\\Program Files (x86)\\Steam\\steam.exe', color: '#1b2838', letter: 'S', state: 'hidden' },
+    { id: 'dropbox', name: 'Dropbox', pub: 'Dropbox, Inc.', path: 'C:\\Program Files (x86)\\Dropbox\\Client\\Dropbox.exe', color: '#0061fe', letter: 'D', state: 'hidden' },
+    { id: 'sec', name: 'Windows Security', pub: 'Microsoft Windows', path: 'C:\\Windows\\System32\\SecurityHealthSystray.exe', color: '#1f6fd1', letter: 'W', state: 'hidden', system: true },
+  ]);
+  const NEW_ONE = { id: 'lmstudio', name: 'LM Studio', pub: 'Element Labs', path: LOCAL + '\\Programs\\LM Studio\\LM Studio.exe', color: '#434c5e', letter: 'LM' };
+  const NEW_MANY = [
+    { id: 'chatgpt', name: 'ChatGPT', pub: 'OpenAI OpCo, LLC', path: 'C:\\Program Files\\WindowsApps\\OpenAI.ChatGPT\\ChatGPT.exe', color: '#10a37f', letter: 'G' },
+    { id: 'onscreen', name: 'OnScreen Control', pub: 'LG Electronics', path: 'C:\\Program Files (x86)\\LG Electronics\\OnScreen Control\\OnScreen Control.exe', color: '#a50034', letter: 'O' },
+    { id: 'awake', name: 'PowerToys Awake', pub: 'Microsoft Corporation', path: 'C:\\Program Files\\PowerToys\\PowerToys.Awake.exe', color: '#4b5bd6', letter: 'A' },
+  ];
+
+  let apps = base();
+  let filter = 'all';
+  let noticeTimer = null;
+  let clockMin = 2;
+
+  const byId = (id) => apps.find((a) => a.id === id);
+  const pending = () => apps.filter((a) => a.state === 'new');
+  const time = () => '14:' + String(clockMin).padStart(2, '0');
+
+  const glyph = (a, size = '') => a.tk
+    ? `<img class="glyph ${size}" src="${TK}" alt="">`
+    : `<span class="glyph ${size}" style="background:${a.color}" aria-hidden="true">${a.letter}</span>`;
+
+  /* ---------- Taskbar, overflow, menu ---------- */
+  function renderTray() {
+    const n = pending().length;
+    $('#tray').innerHTML = apps.filter((a) => a.state === 'shown').map((a) => {
+      const tip = a.tk ? (n ? `Tray Keeper · ${n} new tray app${n > 1 ? 's' : ''} hidden` : 'Tray Keeper · auto-refresh every minute') : a.name;
+      return `<button class="ticon ${a.arrive ? 'arrive' : ''}" data-app="${a.id}" aria-label="${tip}">${glyph(a)}${a.tk && n ? '<i class="dot"></i>' : ''}<span class="tip">${tip}</span></button>`;
+    }).join('');
+    apps.forEach((a) => { a.arrive = false; });
+    $('#flyout').innerHTML = apps.filter((a) => a.state !== 'shown').map((a) =>
+      `<button class="ticon ${a.state === 'new' ? 'fresh' : ''}" aria-label="${a.name}">${glyph(a)}<span class="tip">${a.name}${a.state === 'new' ? ' · new' : ''}</span></button>`).join('');
+    renderMenu();
+    if (!$('#win-apps').hidden) renderApps();
+    if (!$('#win-settings').hidden) renderSettings();
+  }
+
+  function place(el, anchor) {
+    const s = $('#stage').getBoundingClientRect();
+    const r = anchor.getBoundingClientRect();
+    el.style.right = Math.max(8, s.right - r.right - 8) + 'px';
+  }
+
+  function renderMenu() {
+    const n = pending().length;
+    $('#menu').innerHTML = `
+      <button role="menuitem" class="default"><svg><use href="#i-refresh"/></svg><span class="grow">Refresh tray icons</span></button>
+      <button role="menuitem"><svg><use href="#i-list"/></svg><span class="grow">Show last results</span></button>
+      <button role="menuitem" id="m-apps"><svg><use href="#i-apps"/></svg><span class="grow">Tray apps…</span>${n ? `<span class="pill solid">${n} new</span>` : ''}</button>
+      <hr>
+      <button role="menuitem" id="m-settings"><svg><use href="#i-gear"/></svg><span class="grow">Settings…</span></button>
+      <button role="menuitem"><svg><use href="#i-exit"/></svg><span class="grow">Exit</span></button>`;
+    $('#m-apps').onclick = () => { closePopups(); openApps(pending().length ? 'new' : 'all'); };
+    $('#m-settings').onclick = () => { closePopups(); openSettings(); };
+  }
+
+  function closePopups() {
+    $('#menu').hidden = true; $('#flyout').hidden = true; $('#chev').setAttribute('aria-expanded', 'false');
+  }
+  function toggleMenu() {
+    const open = $('#menu').hidden; closePopups();
+    if (open) { $('#menu').hidden = false; place($('#menu'), document.querySelector('[data-app="tk"]') || $('#chev')); }
+  }
+  function toggleFlyout() {
+    const open = $('#flyout').hidden; closePopups();
+    if (open) { $('#flyout').hidden = false; $('#chev').setAttribute('aria-expanded', 'true'); place($('#flyout'), $('#chev')); }
+  }
+
+  /* ---------- Notice ---------- */
+  function showNotice(html, autoHideMs) {
+    clearTimeout(noticeTimer);
+    const n = $('#notice');
+    n.hidden = true; n.innerHTML = html; void n.offsetWidth; n.hidden = false;
+    if (autoHideMs) noticeTimer = setTimeout(() => { n.hidden = true; }, autoHideMs);
+    n.querySelector('.x')?.addEventListener('click', notNow);
+  }
+  const head = `<div class="n-head"><img src="${TK}" alt=""><span>Tray Keeper</span><button class="x" aria-label="Not now" title="Not now"><svg><use href="#i-x"/></svg></button></div>`;
+
+  function notNow() {
+    $('#notice').hidden = true;
+    const n = pending().length;
+    if (n) hint(`Not now keeps ${n === 1 ? 'the app' : 'the apps'} under New. The dot on the Tray Keeper icon and its menu count stay until you answer.`);
+  }
+
+  function noticeSingle(a) {
+    showNotice(`${head}
+      <div class="n-body">${glyph(a, 'lg')}
+        <div class="msg"><b>${a.name}'s tray icon is hidden</b>
+          <p>Windows put this new app's icon in the hidden icons menu (^). Show it in the tray next to the clock?</p>
+          <div class="meta"><span>Running</span><span class="plain">${a.pub}</span><span class="plain">First seen ${time()}</span></div>
+        </div></div>
+      <div class="n-actions"><button class="btn primary" id="n-show">Show in tray</button><button class="btn" id="n-keep">Keep hidden</button></div>`);
+    $('#n-show').onclick = () => decide([a.id], []);
+    $('#n-keep').onclick = () => decide([], [a.id]);
+  }
+
+  function noticeGroup(list) {
+    showNotice(`${head}
+      <div class="n-body"><div class="msg"><b>${list.length} new apps have hidden tray icons</b>
+        <p>They were installed together. Choose which ones to show in the tray next to the clock.</p></div></div>
+      <div class="n-list">${list.map((a) => `
+        <label for="g-${a.id}">${glyph(a, 'md')}<span class="who">${a.name}<small>${a.pub}</small></span>
+          <span class="switch"><input type="checkbox" id="g-${a.id}" data-id="${a.id}" checked><i></i></span></label>`).join('')}
+      </div>
+      <div class="n-actions"><button class="btn primary" id="n-show"></button><button class="btn" id="n-keep">Keep all hidden</button></div>`);
+    const sync = () => {
+      const on = [...document.querySelectorAll('#notice input[data-id]')].filter((i) => i.checked).length;
+      const b = $('#n-show'); b.textContent = on ? `Show ${on} in tray` : 'Show in tray'; b.disabled = !on;
+    };
+    document.querySelectorAll('#notice input[data-id]').forEach((i) => i.addEventListener('change', sync)); sync();
+    $('#n-show').onclick = () => {
+      const boxes = [...document.querySelectorAll('#notice input[data-id]')];
+      decide(boxes.filter((i) => i.checked).map((i) => i.dataset.id), boxes.filter((i) => !i.checked).map((i) => i.dataset.id));
+    };
+    $('#n-keep').onclick = () => decide([], list.map((a) => a.id));
+  }
+
+  function decide(showIds, keepIds) {
+    const before = [...showIds, ...keepIds].map((id) => ({ id, state: byId(id).state, declined: byId(id).declined }));
+    showIds.forEach((id) => Object.assign(byId(id), { state: 'shown', arrive: true, declined: false }));
+    keepIds.forEach((id) => Object.assign(byId(id), { state: 'hidden', declined: true }));
+    clockMin++; renderTray();
+    let title, sub;
+    if (showIds.length && !keepIds.length) {
+      title = showIds.length === 1 ? `${byId(showIds[0]).name} is now in the tray` : `${showIds.length} apps are now in the tray`;
+      sub = 'Drag the icon to reorder it, as with any tray icon.';
+    } else if (!showIds.length) {
+      title = keepIds.length === 1 ? `${byId(keepIds[0]).name} stays hidden` : `${keepIds.length} apps stay hidden`;
+      sub = 'Tray Keeper won’t ask again. Change it any time in Tray apps.';
+    } else {
+      title = `${showIds.length} shown, ${keepIds.length} kept hidden`;
+      sub = 'Tray Keeper won’t ask again about the hidden ones.';
+    }
+    showNotice(`<div class="n-done"><svg><use href="#i-check"/></svg><div class="msg"><b>${title}</b><small>${sub}</small></div><button class="btn sm" id="n-undo">Undo</button></div>`, 7000);
+    $('#n-undo').onclick = () => {
+      before.forEach((b) => Object.assign(byId(b.id), { state: b.state, declined: b.declined }));
+      renderTray(); $('#notice').hidden = true;
+      hint('Undo restored the backed-up value. The apps are back under New.');
+    };
+    hint(showIds.length ? 'Tray Keeper wrote IsPromoted = 1 after a backup. Explorer moved the icon at once.' : 'The answer is stored by app identity, so a later update of the same app stays quiet.');
+  }
+
+  /* ---------- Scenarios ---------- */
+  function addApps(list) {
+    const fresh = list.filter((a) => !byId(a.id)).map((a) => ({ ...a, state: 'new' }));
+    fresh.forEach((a) => apps.push(a));
+    const now = list.map((a) => byId(a.id)).filter((a) => a.state === 'new');
+    renderTray();
+    return now;
+  }
+  function hint(t) { $('#hint').textContent = t; }
+
+  $('#sc-one').onclick = () => {
+    closeWindows(); closePopups();
+    const list = addApps([NEW_ONE]);
+    if (!list.length) { hint('LM Studio is already handled. Press Reset to replay.'); return; }
+    hint('LM Studio was installed and started. Its icon went into the hidden icons menu (^), not the tray. 30 seconds later…');
+    setTimeout(() => noticeSingle(list[0]), 1300);
+  };
+  $('#sc-many').onclick = () => {
+    closeWindows(); closePopups();
+    const list = addApps(NEW_MANY);
+    if (!list.length) { hint('These apps are already handled. Press Reset to replay.'); return; }
+    hint('An installer added three tray apps in one go. Tray Keeper groups them into one notice.');
+    setTimeout(() => list.length === 1 ? noticeSingle(list[0]) : noticeGroup(list), 1300);
+  };
+  $('#sc-reset').onclick = () => {
+    apps = base(); filter = 'all'; clockMin = 2; closeWindows(); closePopups(); $('#notice').hidden = true;
+    renderTray(); hint('Start with “Install one app”. The new icon lands in the hidden icons menu (^), as Windows does today.');
+  };
+  $('#op-menu').onclick = (e) => { e.stopPropagation(); toggleMenu(); };
+  $('#op-flyout').onclick = (e) => { e.stopPropagation(); toggleFlyout(); };
+  $('#op-apps').onclick = () => openApps(pending().length ? 'new' : 'all');
+  $('#op-settings').onclick = () => openSettings();
+  $('#chev').onclick = (e) => { e.stopPropagation(); toggleFlyout(); };
+  $('#tray').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-app]');
+    if (b && b.dataset.app === 'tk') { e.stopPropagation(); toggleMenu(); }
+  });
+  document.addEventListener('click', (e) => { if (!e.target.closest('.menu, .flyout, #op-menu, #op-flyout')) closePopups(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closePopups(); closeWindows(); } });
+
+  /* ---------- Windows ---------- */
+  function closeWindows() { $('#win-apps').hidden = true; $('#win-settings').hidden = true; }
+  document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', closeWindows));
+
+  function openApps(f) {
+    closeWindows(); filter = f || 'all'; $('#apps-search').value = '';
+    $('#apps-status').className = 'status';
+    $('#apps-status').textContent = 'Same list as Settings › Personalization › Taskbar › Other system tray icons.';
+    $('#win-apps').hidden = false; renderApps();
+  }
+
+  function renderApps() {
+    const q = $('#apps-search').value.trim().toLowerCase();
+    const counts = { all: apps.length, new: pending().length, shown: apps.filter((a) => a.state === 'shown').length, hidden: apps.filter((a) => a.state === 'hidden').length };
+    const labels = { all: 'All', new: 'New', shown: 'In tray', hidden: 'Hidden' };
+    $('#filters').innerHTML = Object.keys(labels).map((k) =>
+      `<button type="button" data-f="${k}" aria-pressed="${filter === k}">${labels[k]} ${counts[k]}</button>`).join('');
+    $('#filters').querySelectorAll('button').forEach((b) => b.onclick = () => { filter = b.dataset.f; renderApps(); });
+
+    const match = (a) => !q || a.name.toLowerCase().includes(q) || a.pub.toLowerCase().includes(q);
+    const groups = [
+      ['new', 'New · waiting for your answer'],
+      ['shown', 'In the tray'],
+      ['hidden', 'Hidden'],
+    ].filter(([k]) => filter === 'all' || filter === k);
+
+    $('#apps-list').innerHTML = groups.map(([k, title]) => {
+      const rows = apps.filter((a) => a.state === k && match(a)).sort((x, y) => x.name.localeCompare(y.name));
+      if (filter === 'all' && !rows.length && k === 'new') return '';
+      return `<div class="section"><h2>${title} <span class="pill neutral">${rows.length}</span></h2><div class="card">${
+        rows.length ? rows.map(row).join('') : `<div class="empty">${k === 'new' ? 'No new apps. Tray Keeper tells you when one appears.' : 'Nothing here.'}</div>`
+      }</div></div>`;
+    }).join('');
+
+    $('#apps-list').querySelectorAll('[data-show]').forEach((b) => b.onclick = () => apply(b.dataset.show, 'shown'));
+    $('#apps-list').querySelectorAll('[data-keep]').forEach((b) => b.onclick = () => apply(b.dataset.keep, 'hidden', true));
+    $('#apps-list').querySelectorAll('input[data-toggle]').forEach((i) => i.onchange = () => apply(i.dataset.toggle, i.checked ? 'shown' : 'hidden', !i.checked));
+  }
+
+  function row(a) {
+    const tags = [
+      a.state === 'new' ? '<span class="pill solid">New</span>' : '',
+      a.declined ? '<span class="pill neutral">You kept it hidden</span>' : '',
+      a.system ? '<span class="pill neutral">Windows</span>' : '',
+    ].join('');
+    const acts = a.state === 'new'
+      ? `<div class="acts"><button class="btn sm primary" data-show="${a.id}">Show in tray</button><button class="btn sm" data-keep="${a.id}">Keep hidden</button></div>`
+      : `<span class="switch" title="${a.state === 'shown' ? 'In the tray' : 'In hidden icons'}"><input type="checkbox" id="t-${a.id}" data-toggle="${a.id}" aria-label="Show ${a.name} in the tray" ${a.state === 'shown' ? 'checked' : ''}><i></i></span>`;
+    return `<div class="app-row ${a.state === 'new' ? 'is-new' : ''}">${glyph(a, 'md')}
+      <div class="label"><div class="name">${a.name} ${tags}</div><div class="sub">${a.pub} · ${a.path}</div></div>${acts}</div>`;
+  }
+
+  function apply(id, state, declined) {
+    const a = byId(id);
+    Object.assign(a, { state, arrive: state === 'shown', declined: state === 'hidden' ? !!declined : false });
+    clockMin++; renderTray();
+    const s = $('#apps-status'); s.className = 'status ok';
+    s.textContent = `${a.name} ${state === 'shown' ? 'is in the tray' : 'is in hidden icons'}. Backup saved at ${time()}.`;
+    $('#notice').hidden = true;
+  }
+  $('#apps-search').addEventListener('input', renderApps);
+
+  function openSettings() {
+    closeWindows(); $('#win-settings').hidden = false; renderSettings();
+  }
+  function renderSettings() {
+    const d = apps.filter((a) => a.declined);
+    $('#declined-count').textContent = d.length
+      ? `${d.length} app${d.length > 1 ? 's' : ''}: ${d.map((a) => a.name).join(', ')}. Remembered across updates.`
+      : 'None yet. Tray Keeper remembers each app across its updates.';
+  }
+  document.querySelectorAll('#win-settings .tab').forEach((t) => t.addEventListener('click', () => {
+    document.querySelectorAll('#win-settings .tab').forEach((x) => x.setAttribute('aria-selected', String(x === t)));
+    $('#tab-newapps').hidden = t.dataset.tab !== 'newapps';
+    $('#tab-other').hidden = t.dataset.tab === 'newapps';
+  }));
+  $('#manage-hidden').onclick = () => openApps('hidden');
+  $('#open-apps-from-settings').onclick = () => openApps('all');
+
+  /* ---------- Theme ---------- */
+  document.querySelectorAll('[data-theme-choice]').forEach((b) => b.addEventListener('click', () => {
+    const c = b.dataset.themeChoice;
+    if (c === 'system') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', c);
+    document.querySelectorAll('[data-theme-choice]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  }));
+
+  renderTray();
+})();
+</script>

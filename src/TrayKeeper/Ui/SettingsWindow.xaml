@@ -93,6 +93,69 @@
         </StackPanel>
       </TabItem>
 
+      <!-- New apps -->
+      <TabItem Header="New apps" x:Name="NewAppsTab">
+        <StackPanel>
+          <TextBlock Text="Windows hides the tray icon of every newly installed app. Tray Keeper can ask you about each one, once." Style="{StaticResource LeadText}"/>
+          <TextBlock Text="WHEN A NEW APP APPEARS" Style="{StaticResource SectionHeader}"/>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <Border Style="{StaticResource FirstCardRow}" MouseLeftButtonUp="Row_Click" Background="Transparent">
+                <DockPanel>
+                  <CheckBox x:Name="AskNewApps" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}"/>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Ask me when a new app's tray icon is hidden"/>
+                    <TextBlock Text="A notice above the clock offers Show in tray or Keep hidden." Style="{StaticResource MutedText}"/>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+              <Border Style="{StaticResource CardRow}" MouseLeftButtonUp="Row_Click" Background="Transparent">
+                <DockPanel>
+                  <CheckBox x:Name="SkipWindowsApps" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}"/>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="SkipWindowsLabel" Text="Skip Windows components"/>
+                    <TextBlock Text="Explorer, Windows Security and other icons published by Microsoft Windows." Style="{StaticResource MutedText}"/>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+              <Border Style="{StaticResource CardRow}" MouseLeftButtonUp="Row_Click" Background="Transparent">
+                <DockPanel>
+                  <CheckBox x:Name="OnlyRunningApps" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}"/>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="OnlyRunningLabel" Text="Only ask about apps still running after 30 seconds"/>
+                    <TextBlock Text="Skips installers and updaters that show an icon for a moment." Style="{StaticResource MutedText}"/>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </StackPanel>
+          </Border>
+
+          <TextBlock Text="YOUR ANSWERS" Style="{StaticResource SectionHeader}" Margin="0,16,0,8"/>
+          <Border Style="{StaticResource Card}">
+            <StackPanel>
+              <Border Style="{StaticResource FirstCardRow}">
+                <DockPanel>
+                  <Button x:Name="ManageHiddenButton" DockPanel.Dock="Right" Content="Manage…" VerticalAlignment="Center" Margin="12,0,0,0" Click="ManageHidden_Click"/>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Apps you chose to keep hidden"/>
+                    <TextBlock x:Name="DeclinedText" Style="{StaticResource MutedText}"/>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+              <Border Style="{StaticResource CardRow}">
+                <DockPanel>
+                  <Button x:Name="OpenTrayAppsButton" DockPanel.Dock="Right" Content="Open Tray apps" VerticalAlignment="Center" Margin="12,0,0,0" Click="OpenTrayApps_Click"/>
+                  <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Apps that were hidden before"/>
+                    <TextBlock Text="Tray Keeper doesn't ask about them. Show any of them from Tray apps." Style="{StaticResource MutedText}"/>
+                  </StackPanel>
+                </DockPanel>
+              </Border>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </TabItem>
+
       <!-- Appearance -->
       <TabItem Header="Appearance" x:Name="AppearanceTab">
         <StackPanel>

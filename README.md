@@ -15,6 +15,15 @@ a hidden entry for it, and your icon silently disappears:
 Tray Keeper finds that hidden entry, confirms it belongs to the same application as
 one you already enabled, and enables it.
 
+Windows also hides the icon of every **newly installed** app, so a new app can run
+behind the **^** arrow for weeks without you noticing. Tray Keeper asks once:
+
+```
+LM Studio's tray icon is hidden
+Windows put this new app's icon in the hidden icons menu (^). Show it in the tray next to the clock?
+[ Show in tray ]  [ Keep hidden ]
+```
+
 ![Tray Keeper tray menu](TrayKeeper.png)
 
 ## Updates And What’s New
@@ -30,7 +39,9 @@ After installation or an upgrade, **What’s New** shows the main changes from t
 - **Fixes icons that vanished after an update**, without unhiding everything else.
 - **Runs every minute** while open, so the icon comes back on its own — no scheduled task, nothing running when the app is closed.
 - **Conservative matching** — an entry is enabled only when file name, icon identity and strong package or metadata evidence all agree. It would rather miss one than surface an unrelated app.
-- **Writes exactly one registry value**, `IsPromoted`, and only ever `0 → 1`. HKCU only, no elevation, no Explorer restart.
+- **Asks about new apps** whose tray icon Windows hid. Show in tray moves the icon at once; Keep hidden is remembered across the app's updates. Existing hidden icons are never asked about.
+- **Tray apps window** lists every tray app as New, In the tray or Hidden, with a switch for each.
+- **Writes exactly one registry value**, `IsPromoted`. Automatic fixes only ever change `0 → 1`; only your own choice in Tray apps hides an icon. HKCU only, no elevation, no Explorer restart.
 - **Backs up before every change** and offers a one-click **Restore last changes**.
 - **Explains itself** — the report names the source and target paths, the match reason, and why each near miss was skipped.
 - **Light and dark themes** — follows the Windows light or dark mode by default, or choose one in Settings → Appearance.
