@@ -43,6 +43,7 @@ src/TrayKeeper/
   Model/       registry-independent entry model, non-throwing path helpers
   Registry/    HKCU access, KNOWNFOLDERID resolution, file version metadata
   Matching/    path normalization and the duplicate matcher (pure, fully unit tested)
+  Discovery/   new-app detection (pure, unit tested), its state file and the Tray apps actions
   Services/    refresh orchestration, backup, undo, autostart, single instance
   Settings/    settings model and JSON store
   Logging/     rotating file log
@@ -118,3 +119,15 @@ The unit tests cover the matcher; these cover everything that touches Windows.
     Manager shows near-zero CPU while idle.
 16. **Backups.** Confirm `%LocalAppData%\TrayKeeper\Backups` holds a `.json` and
     `.reg` pair from the refresh that made changes.
+17. **No flood on upgrade.** Upgrade over a release without `tray-apps.json`. No
+    notice appears for icons that were already hidden, and the log says how many
+    entries were recorded as known.
+18. **New app.** Run a tray app from a folder Windows has not seen before (copy any
+    small tray app to a new folder). About 30 seconds later the notice appears
+    without taking focus. *Show in tray* moves the icon next to the clock; *Undo*
+    puts it back and asks again.
+19. **Keep hidden and Not now.** Answer *Keep hidden* and confirm no later question
+    about that app. Close a notice with X and confirm the tray icon's dot, the menu
+    count and the New group in Tray apps.
+20. **Tray apps.** Switch an app off and on; the icon moves within a few seconds and
+    the footer reports the backup.

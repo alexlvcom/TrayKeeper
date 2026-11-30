@@ -46,6 +46,17 @@ internal sealed class FakeNotifyIconRegistry : INotifyIconRegistry
         Writes.Add((keyName, null));
     }
 
+    public IReadOnlyList<string> ReadKeyNames() => _entries.Select(e => e.KeyName).ToList();
+
+    public byte[]? ReadIconSnapshot(string keyName) => null;
+
+    /// <summary>Replaces the stored entries, as Explorer would when an app appears or changes.</summary>
+    public void SetEntries(params NotifyIconEntry[] entries)
+    {
+        _entries.Clear();
+        _entries.AddRange(entries);
+    }
+
     public IReadOnlyList<IReadOnlyDictionary<string, object?>> ReadRawForBackup()
     {
         BackupReads++;

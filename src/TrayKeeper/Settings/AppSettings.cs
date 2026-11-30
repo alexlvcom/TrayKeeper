@@ -26,6 +26,15 @@ public sealed class AppSettings
     /// <summary>Leave entries alone when their executable is confirmed missing.</summary>
     public bool SkipMissingExecutables { get; set; } = true;
 
+    /// <summary>New apps → ask when a newly installed app's tray icon is hidden.</summary>
+    public bool AskAboutNewApps { get; set; } = true;
+
+    /// <summary>New apps → never ask about icons that belong to Windows itself.</summary>
+    public bool SkipWindowsComponents { get; set; } = true;
+
+    /// <summary>New apps → ask only about apps still running after the settle time.</summary>
+    public bool AskOnlyForRunningApps { get; set; } = true;
+
     /// <summary>Appearance → Theme. System follows the Windows app mode.</summary>
     public AppTheme Theme { get; set; } = AppTheme.System;
 

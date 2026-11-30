@@ -41,6 +41,18 @@ public sealed class AppSettingsTests : IDisposable
     }
 
     [Fact]
+    public void NewAppQuestionsAreOnForASettingsFileFromAnOlderVersion()
+    {
+        File.WriteAllText(SettingsPath, "{ \"AutoRefreshEnabled\": true, \"Theme\": 0 }");
+
+        var loaded = new SettingsStore(NullLog.Instance, SettingsPath).Load();
+
+        Assert.True(loaded.AskAboutNewApps);
+        Assert.True(loaded.SkipWindowsComponents);
+        Assert.True(loaded.AskOnlyForRunningApps);
+    }
+
+    [Fact]
     public void TheAutoRefreshToggleSurvivesASaveAndLoad()
     {
         var store = new SettingsStore(NullLog.Instance, SettingsPath);

@@ -1,6 +1,7 @@
 using System.Drawing;
 using System.Windows.Forms;
 using AlexLV.WindowsUi;
+using TrayKeeper.Discovery;
 using TrayKeeper.Logging;
 using TrayKeeper.Services;
 using TrayKeeper.Settings;
@@ -22,8 +23,17 @@ public sealed class TrayApplicationContext : ApplicationContext
     private readonly ExplorerRestarter _explorerRestarter;
     private readonly StartupManager _startupManager;
     private readonly SettingsStore _settingsStore;
+    private readonly TrayAppService _trayApps;
     private readonly ILog _log;
     private readonly Icon _icon;
+    private readonly Icon _badgeIcon;
+
+    /// <summary>How often new-app discovery lists the tray entries. Listing key names is cheap.</summary>
+    private static readonly TimeSpan DiscoveryInterval = TimeSpan.FromSeconds(10);
+    private readonly System.Windows.Forms.Timer _discoveryTimer = new();
+    private readonly ToolStripMenuItem _trayAppsItem;
+    private NewAppNotice? _notice;
+    private TrayAppsWindow? _trayAppsWindow;
 
     private readonly NotifyIcon _notifyIcon;
     private readonly TrayMenuStyler _menuStyler;
@@ -53,8 +63,10 @@ public sealed class TrayApplicationContext : ApplicationContext
         ExplorerRestarter explorerRestarter,
         StartupManager startupManager,
         SettingsStore settingsStore,
+        TrayAppService trayApps,
         ILog log)
     {
+        _trayApps = trayApps;
         _refreshService = refreshService;
         _resultStore = resultStore;
         _explorerRestarter = explorerRestarter;
@@ -63,6 +75,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         _log = log;
         _settings = settingsStore.Load();
         _icon = AppIcon.Load();
+        _badgeIcon = AppIcon.WithBadge(_icon);
 
         ThemeManager.Initialize(AppInfo.DisplayName, Accent, _settings.Theme);
         // A pin made from an old portable copy keeps launching it; point pins at this installed EXE.
@@ -80,6 +93,7 @@ public sealed class TrayApplicationContext : ApplicationContext
 
         var refreshItem = new ToolStripMenuItem("&Refresh tray icons", null, (_, _) => RunRefresh(RefreshTrigger.Manual));
         var showResultsItem = new ToolStripMenuItem("&Show last results", null, (_, _) => ShowResults());
+        _trayAppsItem = new ToolStripMenuItem("Tray &apps…", null, (_, _) => ShowTrayApps(null));
         var settingsItem = new ToolStripMenuItem("Se&ttings…", null, (_, _) => ShowSettings());
         var exitItem = new ToolStripMenuItem("E&xit", null, (_, _) => ExitApplication());
 
@@ -88,6 +102,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         {
             refreshItem,
             showResultsItem,
+            _trayAppsItem,
             new ToolStripSeparator(),
             settingsItem,
             exitItem,
@@ -98,6 +113,7 @@ public sealed class TrayApplicationContext : ApplicationContext
         _menuStyler.SetGlyph(showResultsItem, "");
         _menuStyler.SetGlyph(settingsItem, "");
         _menuStyler.SetGlyph(exitItem, "");
+        _menuStyler.SetGlyph(_trayAppsItem, "");
         // Double-clicking the icon runs this item, so it is drawn as the default.
         refreshItem.Font = new Font(menu.Font, System.Drawing.FontStyle.Bold);
 
@@ -125,6 +141,12 @@ public sealed class TrayApplicationContext : ApplicationContext
         _shutdownListener = new ShutdownListenerWindow(Shutdown);
         _shutdownListener.Show();
         WhatsNewWindow.Schedule();
+
+        // The first scan records every existing entry as known, so nothing old is asked about.
+        _discoveryTimer.Interval = (int)DiscoveryInterval.TotalMilliseconds;
+        _discoveryTimer.Tick += (_, _) => OnDiscoveryTick();
+        _discoveryTimer.Start();
+        OnDiscoveryTick();
 
         _updateTimer.Interval = (int)TimeSpan.FromMinutes(1).TotalMilliseconds;
         _updateTimer.Tick += async (_, _) =>
@@ -251,17 +273,95 @@ public sealed class TrayApplicationContext : ApplicationContext
                 if (UpdateDue()) _ = CheckForUpdatesAsync(manual: false);
                 _autoRefreshTimer.Interval = (int)_settings.AutoRefreshInterval.TotalMilliseconds;
                 _autoRefreshTimer.Enabled = _settings.AutoRefreshEnabled;
-                _notifyIcon.Text = TooltipText();
                 ThemeManager.Apply(_settings.Theme);
+                UpdateTrayIndicator();
                 return null;
             },
             () => CheckForUpdatesAsync(manual: true),
             _startupManager,
             _lastUpdateResult,
-            () => { if (_lastFoundUpdate is { } found) ShowUpdateDialog(found); });
+            () => { if (_lastFoundUpdate is { } found) ShowUpdateDialog(found); },
+            filter => ShowTrayApps(filter),
+            DeclinedNames());
         if (initialTab != null) _settingsWindow.SelectTab(initialTab);
         _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         WinFormsHosting.ShowModeless(_settingsWindow);
+    }
+
+    /// <summary>
+    /// One new-app discovery pass. A new app is announced once, and only while Windows would show a
+    /// notification (not over a full-screen game or a presentation); otherwise a later pass retries.
+    /// </summary>
+    private void OnDiscoveryTick()
+    {
+        if (_busy) return;
+
+        IReadOnlyList<PendingApp> unannounced;
+        try
+        {
+            unannounced = _trayApps.Scan(_settings);
+        }
+        catch (Exception ex)
+        {
+            _log.Error("New-app discovery failed.", ex);
+            return;
+        }
+
+        if (_trayApps.Pending.Count != _shownPendingCount) OnTrayAppsChanged();
+        if (unannounced.Count == 0 || !_settings.AskAboutNewApps) return;
+        if (!NewAppNotice.WindowsAcceptsNotifications()) return;
+
+        if (_notice is null)
+        {
+            _notice = new NewAppNotice(_trayApps);
+            _notice.Changed += OnTrayAppsChanged;
+            _notice.Closed += (_, _) => _notice = null;
+        }
+
+        _notice.Ask(unannounced);
+        _trayApps.MarkNotified(unannounced.Select(a => a.KeyName));
+    }
+
+    private int _shownPendingCount = -1;
+
+    /// <summary>Brings the badge, the menu, Tray apps and Settings up to date after any answer.</summary>
+    private void OnTrayAppsChanged()
+    {
+        UpdateTrayIndicator();
+        _notice?.Prune();
+        if (_trayAppsWindow is { IsVisible: true }) _trayAppsWindow.Reload();
+        _settingsWindow?.ShowDeclined(DeclinedNames());
+    }
+
+    private IReadOnlyList<string> DeclinedNames() =>
+        _trayApps.State.Declined.Select(d => d.DisplayName).OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList();
+
+    /// <summary>A dot on the tray icon and a count in the menu while new apps wait for an answer.</summary>
+    private void UpdateTrayIndicator()
+    {
+        var count = _settings.AskAboutNewApps ? _trayApps.Pending.Count : 0;
+        _shownPendingCount = _trayApps.Pending.Count;
+        _notifyIcon.Icon = count > 0 ? _badgeIcon : _icon;
+        _trayAppsItem.Text = count > 0 ? $"Tray &apps… ({count} new)" : "Tray &apps…";
+        _notifyIcon.Text = count > 0
+            ? $"{AppInfo.DisplayName} — {count} new tray app{(count == 1 ? "" : "s")} hidden"
+            : TooltipText();
+    }
+
+    private void ShowTrayApps(TrayAppsFilter? filter)
+    {
+        var wanted = filter ?? (_trayApps.Pending.Count > 0 ? TrayAppsFilter.New : TrayAppsFilter.All);
+        if (_trayAppsWindow is not null)
+        {
+            _trayAppsWindow.ShowFilter(wanted);
+            WinFormsHosting.ShowModeless(_trayAppsWindow);
+            return;
+        }
+
+        _trayAppsWindow = new TrayAppsWindow(_trayApps, wanted);
+        _trayAppsWindow.Changed += OnTrayAppsChanged;
+        _trayAppsWindow.Closed += (_, _) => _trayAppsWindow = null;
+        WinFormsHosting.ShowModeless(_trayAppsWindow);
     }
 
     /// <summary>"minute" or "N minutes", from the clamped interval the timer actually uses.</summary>
@@ -383,10 +483,13 @@ public sealed class TrayApplicationContext : ApplicationContext
     {
         _log.Info("Exiting.");
         _autoRefreshTimer.Stop();
+        _discoveryTimer.Stop();
         _notifyIcon.Visible = false;
         _settingsWindow?.Close();
         _resultsWindow?.Close();
         _updateWindow?.Close();
+        _notice?.Close();
+        _trayAppsWindow?.Close();
         ExitThread();
     }
 
@@ -411,6 +514,9 @@ public sealed class TrayApplicationContext : ApplicationContext
             _menuStyler.Dispose();
             _notifyIcon.ContextMenuStrip?.Dispose();
             _notifyIcon.Dispose();
+            _discoveryTimer.Stop();
+            _discoveryTimer.Dispose();
+            _badgeIcon.Dispose();
             _icon.Dispose();
         }
 

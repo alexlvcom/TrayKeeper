@@ -1,4 +1,5 @@
 using System.Windows.Forms;
+using TrayKeeper.Discovery;
 using TrayKeeper.Logging;
 using TrayKeeper.Registry;
 using TrayKeeper.Services;
@@ -36,6 +37,7 @@ internal static class Program
         var resultStore = new ResultStore(log);
         var backupService = new BackupService(registry, log);
         var refreshService = new RefreshService(registry, backupService, resultStore, settingsStore, log);
+        var trayApps = new TrayAppService(registry, backupService, new DiscoveryStore(log), log);
         var startupManager = new StartupManager(log);
         var explorerRestarter = new ExplorerRestarter(log);
 
@@ -44,7 +46,7 @@ internal static class Program
             log.Error("Unhandled exception.", e.ExceptionObject as Exception);
 
         using var context = new TrayApplicationContext(
-            refreshService, resultStore, explorerRestarter, startupManager, settingsStore, log);
+            refreshService, resultStore, explorerRestarter, startupManager, settingsStore, trayApps, log);
 
         instance.StartListening(context.RefreshFromOtherInstance);
 

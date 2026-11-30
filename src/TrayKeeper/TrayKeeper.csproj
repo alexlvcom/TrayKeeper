@@ -14,10 +14,10 @@
     <RootNamespace>TrayKeeper</RootNamespace>
     <AssemblyName>TrayKeeper</AssemblyName>
     <ApplicationIcon>Resources\app.ico</ApplicationIcon>
-    <Version>1.4.4</Version>
-    <InformationalVersion>1.4.4</InformationalVersion>
-    <FileVersion>1.4.4.0</FileVersion>
-    <AssemblyVersion>1.4.4.0</AssemblyVersion>
+    <Version>1.5.0</Version>
+    <InformationalVersion>1.5.0</InformationalVersion>
+    <FileVersion>1.5.0.0</FileVersion>
+    <AssemblyVersion>1.5.0.0</AssemblyVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <!-- The name people read. The assembly, the folder and the Run-key value stay one word;
          see AppInfo.cs. -->
@@ -26,7 +26,7 @@
     <Authors>Alex LV</Authors>
     <Company>Alex LV</Company>
     <Copyright>Copyright © 2026 Alex LV</Copyright>
-    <Description>Re-enables tray icons that Windows hid after an application update.</Description>
+    <Description>Re-enables tray icons that Windows hid after an application update, and asks about new apps whose tray icon is hidden.</Description>
     <DebugType>embedded</DebugType>
 
     <!-- Idle cost: the app only works on a UI event or a once-a-minute timer tick, so a

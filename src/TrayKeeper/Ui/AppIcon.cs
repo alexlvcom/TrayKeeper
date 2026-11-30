@@ -31,6 +31,38 @@ public static class AppIcon
         return CreatePlaceholder();
     }
 
+    /// <summary>
+    /// The app icon with a blue dot at the top right: new tray apps are waiting for an answer.
+    /// The returned icon owns its handle, so disposing it is enough.
+    /// </summary>
+    public static Icon WithBadge(Icon icon)
+    {
+        using var source = icon.ToBitmap();
+        using var bitmap = new Bitmap(source, 32, 32);
+        using (var graphics = Graphics.FromImage(bitmap))
+        {
+            graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var ring = new SolidBrush(Color.White);
+            using var dot = new SolidBrush(Color.FromArgb(0x00, 0x67, 0xB8));
+            graphics.FillEllipse(ring, 17, 0, 15, 15);
+            graphics.FillEllipse(dot, 19, 2, 11, 11);
+        }
+
+        var handle = bitmap.GetHicon();
+        try
+        {
+            using var borrowed = Icon.FromHandle(handle);
+            return (Icon)borrowed.Clone();
+        }
+        finally
+        {
+            DestroyIcon(handle);
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool DestroyIcon(IntPtr handle);
+
     private static Icon CreatePlaceholder()
     {
         using var bitmap = new Bitmap(32, 32);

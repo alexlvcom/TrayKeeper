@@ -68,6 +68,7 @@ icon.
 |---|---|
 | Refresh tray icons | Runs the scan and applies changes |
 | Show last results | Opens the report window |
+| Tray apps… | Opens the list of tray apps. Shows "(N new)" while new apps wait for an answer |
 | Settings… | Opens Settings |
 | Exit | Removes the icon and quits |
 
@@ -75,11 +76,12 @@ The menu, Settings, the report and every dialog follow the app theme.
 
 ## Settings
 
-Settings has five tabs, each sized to fit the window without scrolling:
+Settings has six tabs, each sized to fit the window without scrolling:
 
 | Tab | Contents |
 |---|---|
 | Preferences | Start with Windows, Run refresh when Tray Keeper starts, auto-refresh and its interval, balloon notifications, missing-executable handling |
+| New apps | Ask when a new app's tray icon is hidden, Skip Windows components, Only ask about apps still running after 30 seconds (all on by default), the apps you chose to keep hidden with **Manage…**, and **Open Tray apps** |
 | Appearance | **Theme**: System (default), Light or Dark. System follows the Windows light or dark mode and switches when Windows does |
 | Updates | Update status, the check schedule (hourly, daily, weekly, monthly, never) and **Check for updates** |
 | About | Version, build, release notes for the running version, **View full change history** and **Copy details** |
@@ -92,7 +94,44 @@ window's close button discards them. A new theme previews as soon as you pick it
 closing without Save puts the saved theme back. An auto-refresh interval outside 1–1440
 minutes is flagged under the field and not saved. If the settings file cannot be
 written, Save shows an error and keeps the window open. **Check for updates**,
-**Open**, and **Copy details** act immediately and do not need Save.
+**Open**, **Copy details**, **Manage…** and **Open Tray apps** act immediately and do
+not need Save.
+
+## New tray apps
+
+Windows puts the icon of every newly installed app in the hidden icons menu (**^**),
+so a new app can run for weeks without you noticing it. When that happens, a notice
+appears above the clock about 30 seconds after the icon does:
+
+```
+LM Studio's tray icon is hidden
+Windows put this new app's icon in the hidden icons menu (^). Show it in the tray next to the clock?
+[ Show in tray ]  [ Keep hidden ]
+```
+
+- **Show in tray** moves the icon next to the clock straight away.
+- **Keep hidden** leaves it in the hidden icons menu. Tray Keeper doesn't ask again
+  about that app, including after it updates.
+- **X (Not now)** closes the notice. The app stays under **New** in Tray apps, the
+  Tray Keeper icon shows a blue dot, and the menu shows *Tray apps… (1 new)* until
+  you answer.
+
+After an answer the notice confirms it with **Undo** for a few seconds. Apps
+installed together share one notice with a switch for each. The notice doesn't take
+focus, and it waits while a full-screen game, video or presentation runs.
+
+Tray Keeper doesn't ask about icons that were already hidden when you installed or
+upgraded it, about Windows' own icons, about itself, or about installers that show
+an icon for a moment. Turn questions off in Settings → New apps.
+
+### Tray apps window
+
+*Tray apps…* in the tray menu lists every tray app on this PC in three groups: **New**
+(waiting for your answer), **In the tray** and **Hidden**. Filter and search the list;
+switch an app on to show its icon next to the clock, or off to move it to the hidden
+icons menu. Hiding an app here also stops Tray Keeper from asking about its future
+versions. Each change applies at once, after a backup. Older entries for versions
+that no longer exist are left out, because they can never show an icon.
 
 ## Last results
 
@@ -165,6 +204,8 @@ timer.
 - Registry and malformed-entry errors are caught per entry; one bad entry cannot
   fail a refresh.
 - HKCU only. No machine-wide writes. No elevation. No scheduled task.
+- Automatic fixes only ever turn an icon on. Only your own choice in Tray apps turns
+  one off.
 
 ## Where your data lives
 
@@ -172,6 +213,7 @@ timer.
 %LocalAppData%\TrayKeeper\settings.json        Settings preferences
 %LocalAppData%\TrayKeeper\last-result.json     the report shown by "Show last results"
 %LocalAppData%\TrayKeeper\last-changes.json    undo record for "Restore last changes"
+%LocalAppData%\TrayKeeper\tray-apps.json       known tray entries, new apps waiting for an answer, apps kept hidden
 %LocalAppData%\TrayKeeper\Logs\                rotating log, 5 files x 512 KB
 %LocalAppData%\TrayKeeper\Backups\             pre-change snapshots (.json and .reg)
 ```
