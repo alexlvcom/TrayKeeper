@@ -30,7 +30,7 @@
 - The installed EXE is `%LOCALAPPDATA%\Programs\Tray Keeper\TrayKeeper.exe`. For the local Windows account this is `C:\Users\Standfest\AppData\Local\Programs\Tray Keeper\TrayKeeper.exe`.
 - Deploy through the installer. Stop the running app first, run setup, and restart the installed EXE. Do not deploy to or restart the old source-tree `bin` copy.
 - Setup and uninstall close the app through `WM_CLOSE` on `TrayKeeperListener`, then wait for the `TrayKeeper.Singleton` mutex to be released. Setup uses `PrepareToInstall` and restarts a previously running app after upgrade. Do not add an `AppMutex` directive that prompts before automatic shutdown.
-- Preserve existing startup shortcuts by selecting the installer's `startup` task ("Start with Windows") when one already exists. Shortcuts must target the installed EXE.
+- Autostart has one mechanism: the `TrayKeeper` value under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, which the Settings toggle reads and writes. The installer's `startup` task ("Start with Windows") writes the same value and never creates a Startup-folder shortcut. Setup preselects the task from the current state, not the remembered task selection, so autostart turned off in Settings stays off after an upgrade. Setup and the app remove the Startup-folder shortcut older setups created; the app treats one as enabled until then. The value must target the installed EXE.
 - Keep user settings, logs, and backups in `%LOCALAPPDATA%\TrayKeeper`; upgrades and uninstall must preserve them.
 - About (Diagnostics tab) must show the actual running EXE path from `Environment.ProcessPath`, not a hard-coded installation path.
 
