@@ -45,19 +45,93 @@ Type: files; Name: "{userstartup}\TrayKeeper.lnk"
 Type: files; Name: "{commonprograms}\TrayKeeper.lnk"
 Type: files; Name: "{commondesktop}\TrayKeeper.lnk"
 Type: files; Name: "{commonstartup}\TrayKeeper.lnk"
+; Setup up to 1.5.0 made "Start with Windows" a Startup-folder shortcut that the app's own
+; setting did not see. Autostart is now only the Run value the app manages (see [Code]).
+Type: files; Name: "{userstartup}\Tray Keeper.lnk"
+Type: files; Name: "{commonstartup}\Tray Keeper.lnk"
 
 [Icons]
 Name: "{autoprograms}\Tray Keeper"; Filename: "{app}\TrayKeeper.exe"
 Name: "{autodesktop}\Tray Keeper"; Filename: "{app}\TrayKeeper.exe"; Tasks: desktopicon
-Name: "{autostartup}\Tray Keeper"; Filename: "{app}\TrayKeeper.exe"; Tasks: startup
 
 [Run]
 Filename: "{app}\TrayKeeper.exe"; Flags: nowait shellexec; Check: RestartAfterUpgrade
 Filename: "{app}\TrayKeeper.exe"; Description: "Start Tray Keeper"; Flags: nowait postinstall skipifsilent shellexec; Check: OfferFirstLaunch
 
 [Code]
+const
+  RunKey = 'Software\Microsoft\Windows\CurrentVersion\Run';
+  RunValue = 'TrayKeeper';
+
 var
   WasRunning: Boolean;
+  AutostartWasOn: Boolean;
+  TasksPageShown: Boolean;
+
+{ Autostart is on when the app's Run value or an older setup's Startup shortcut exists. }
+procedure InitializeWizard;
+begin
+  AutostartWasOn := RegValueExists(HKCU, RunKey, RunValue)
+    or FileExists(ExpandConstant('{userstartup}\Tray Keeper.lnk'))
+    or FileExists(ExpandConstant('{userstartup}\TrayKeeper.lnk'))
+    or FileExists(ExpandConstant('{commonstartup}\Tray Keeper.lnk'));
+end;
+
+function TasksOnCommandLine: Boolean; forward;
+
+{ The task mirrors the current state, not the selection remembered from the last install:
+  autostart turned off in Settings must stay off after an upgrade. Silent setup passes
+  through this page too; an explicit /TASKS or /MERGETASKS wins over the current state. }
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = wpSelectTasks) and not TasksPageShown then
+  begin
+    TasksPageShown := True;
+    if TasksOnCommandLine then
+      Exit;
+    if AutostartWasOn then
+      WizardSelectTasks('startup')
+    else
+      WizardSelectTasks('!startup');
+  end;
+end;
+
+function TasksOnCommandLine: Boolean;
+var
+  I: Integer;
+  Param: String;
+begin
+  Result := False;
+  for I := 1 to ParamCount do
+  begin
+    Param := Uppercase(ParamStr(I));
+    if (Pos('/TASKS=', Param) = 1) or (Pos('/MERGETASKS=', Param) = 1) then
+    begin
+      Result := True;
+      Exit;
+    end;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Wanted: Boolean;
+begin
+  if CurStep <> ssPostInstall then
+    Exit;
+
+  { Fallback for a run that never reached the tasks page: keep the current state. }
+  if TasksPageShown or TasksOnCommandLine then
+    Wanted := WizardIsTaskSelected('startup')
+  else
+    Wanted := AutostartWasOn;
+
+  Log(Format('Autostart was on: %d; tasks page shown: %d; wanted: %d.', [Ord(AutostartWasOn), Ord(TasksPageShown), Ord(Wanted)]));
+  if Wanted then
+    RegWriteStringValue(HKCU, RunKey, RunValue, '"' + ExpandConstant('{app}\TrayKeeper.exe') + '"')
+  else
+    RegDeleteValue(HKCU, RunKey, RunValue);
+end;
 
 function RestartAfterUpgrade: Boolean;
 begin
@@ -118,4 +192,7 @@ begin
     if not StopApplication then
       RaiseException('Tray Keeper is running. Please close it before uninstalling.');
   end;
+
+  if CurUninstallStep = usPostUninstall then
+    RegDeleteValue(HKCU, RunKey, RunValue);
 end;
