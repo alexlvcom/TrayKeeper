@@ -2,6 +2,12 @@
 
 All notable changes to Tray Keeper are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning.
 
+## 1.5.2 - 2026-12-12
+
+### Main changes
+
+- Use subtle background feedback for buttons and dropdowns. Text fields keep a stable background.
+
 ## 1.5.1 - 2026-12-04
 
 ### Main changes

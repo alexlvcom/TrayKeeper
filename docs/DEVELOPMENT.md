@@ -30,10 +30,8 @@ The wizard bitmaps in `installer/images/` are generated from the app icon by
 ## UI
 
 The tray icon, its menu and the message loop are WinForms (`NotifyIcon`); every window
-and dialog is WPF, styled by the shared AlexLV Windows UI kit vendored in
-`src/TrayKeeper/AlexLV.WindowsUi/` (canonical copy and instructions:
-`C:\projects\AlexLV.WindowsUi\README.md`). Do not edit the vendored kit on its own:
-change the canonical copy and copy it to every app. The approved design is
+and dialog uses the shared WPF theme vendored in `src/TrayKeeper/AlexLV.WindowsUi/`.
+Follow `windows/AlexLV.WindowsUi/README.md` in the private utils repository to update and sync the kit. The approved design is
 `design/ui-redesign.html`.
 
 ## Project layout
@@ -131,3 +129,7 @@ The unit tests cover the matcher; these cover everything that touches Windows.
     count and the New group in Tray apps.
 20. **Tray apps.** Switch an app off and on; the icon moves within a few seconds and
     the footer reports the backup.
+
+## Windows Control Interaction Feedback
+
+- Apply **Control Interaction Feedback** in the [Windows application standards](https://alexlv.com/docs/windows-apps-common-standards.md). The tracked kit and scaffold are in the private utils repository at `windows/AlexLV.WindowsUi`. Use Astro Culler as the approved interaction reference and run the kit's regression check before synchronization.
