@@ -2,6 +2,12 @@
 
 All notable changes to Tray Keeper are documented here. Format follows Keep a Changelog; versions follow Semantic Versioning.
 
+## 1.5.3 - 2026-12-13
+
+### Main changes
+
+- Confirmation dialogs highlight the button that Enter activates. Escape cancels.
+
 ## 1.5.2 - 2026-12-12
 
 ### Main changes
